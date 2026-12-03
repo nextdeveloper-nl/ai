@@ -62,6 +62,14 @@ class ChargeLlmUsageLogJob implements ShouldQueue
         // runAsAdmin: queue worker has no authenticated user and the credit observers deny writes without one.
         UserHelper::runAsAdmin(function () use ($log, $account) {
             DB::transaction(function () use ($log, $account) {
+                // Two jobs for the same log (a retry racing the unbilled sweeper) must not both debit: the row lock makes the
+                // second one wait, then see billed = true and stop.
+                $alreadyBilled = DB::table($log->getTable())->where('id', $log->id)->lockForUpdate()->value('billed');
+
+                if ($alreadyBilled) {
+                    return;
+                }
+
                 $transaction = CreditHelper::debit($account, (float) $log->cost, 'LLM usage - ' . $log->uuid, $log);
                 $this->markBilled($log, $transaction->id);
             });
