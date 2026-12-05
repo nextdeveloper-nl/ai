@@ -35,8 +35,14 @@ class LlmProxyService
         $chain = self::chain($primary, $key, $payload);
         $requestId = (string) Str::uuid();
         $attempts = [];
+        $overflowWindow = null;
 
         foreach ($chain as $i => $target) {
+            // A target with a context window no bigger than the one that just overflowed cannot do better.
+            if ($overflowWindow && !self::fitsBeyond($target, $overflowWindow)) {
+                continue;
+            }
+
             $isLast = $i === array_key_last($chain);
             $startedAt = microtime(true);
             $result = null;
@@ -46,7 +52,7 @@ class LlmProxyService
                 $result = $target->driver()->chat(
                     self::prepare($payload, $target), $target->provider->base_url, self::upstreamKey($target), self::attemptTimeout($primary, $isLast)
                 );
-                $failure = self::failureKind($result['status'], null);
+                $failure = self::failureKind($result['status'], null, self::bodyErrorMessage($result['body'] ?? null));
             } catch (\Throwable $e) {
                 $error = $e;
                 $failure = self::failureKind(null, $e);
@@ -54,7 +60,11 @@ class LlmProxyService
 
             $attempts[] = self::attempt($target, $result['status'] ?? null, $failure ? ($error?->getMessage() ?? ($result['body']['error']['message'] ?? 'upstream error')) : null, self::elapsed($startedAt));
 
-            if ($failure && !$isLast && self::shouldFallBack($primary, $failure)) {
+            if ($failure === 'context_length') {
+                $overflowWindow = max($overflowWindow ?? 0, (int) $target->pricing?->context_window);
+            }
+
+            if ($failure && !$isLast && self::shouldFallBack($primary, $failure) && self::hasViableNext($chain, $i, $failure, $overflowWindow)) {
                 continue;
             }
 
@@ -190,8 +200,13 @@ class LlmProxyService
         $chain = self::chain($primary, $key, $payload);
         $requestId = (string) Str::uuid();
         $attempts = [];
+        $overflowWindow = null;
 
         foreach ($chain as $i => $target) {
+            if ($overflowWindow && !self::fitsBeyond($target, $overflowWindow)) {
+                continue;
+            }
+
             $isLast = $i === array_key_last($chain);
             $startedAt = microtime(true);
             $committed = false;
@@ -234,10 +249,14 @@ class LlmProxyService
                 return null;
             }
 
-            $failure = self::failureKind($result['status'], null);
+            $failure = self::failureKind($result['status'], null, $result['error_message'] ?? null);
             $attempts[] = self::attempt($target, $result['status'], $failure ? 'upstream error' : null, self::elapsed($startedAt));
 
-            if ($failure && !$committed && !$isLast && self::shouldFallBack($primary, $failure)) {
+            if ($failure === 'context_length') {
+                $overflowWindow = max($overflowWindow ?? 0, (int) $target->pricing?->context_window);
+            }
+
+            if ($failure && !$committed && !$isLast && self::shouldFallBack($primary, $failure) && self::hasViableNext($chain, $i, $failure, $overflowWindow)) {
                 continue;
             }
 
@@ -333,20 +352,38 @@ class LlmProxyService
             $chain[] = $alternate;
         }
 
+        $needed = self::estimateTokens($payload);
+
         foreach (array_slice($primary->aliasRecord?->fallbacks ?? [], 0, 5) as $fallback) {
             if (empty($fallback['provider']) || empty($fallback['model'])) {
                 continue;
             }
 
+            // A fallback written with the public prefix (plusclouds/<model>) names a public model, not an upstream
+            // provider: its offers, cheapest first, are the candidates.
             try {
-                $target = ModelResolver::resolveProviderModel($fallback['provider'], $fallback['model'], $key->iam_account_id);
-                $estimate = self::assertCredit($target, $key, self::prepare($payload, $primary));
-                LlmSpendLimitService::assertWithin($key->iam_account_id, $primary->aliasRecord, $estimate);
+                $candidates = $fallback['provider'] === ModelResolver::publicPrefix()
+                    ? ModelResolver::offers($fallback['provider'] . '/' . $fallback['model'], $key->iam_account_id, $primary->requestedModel, $primary->aliasRecord)
+                    : [ModelResolver::resolveProviderModel($fallback['provider'], $fallback['model'], $key->iam_account_id)];
             } catch (LlmProxyException $e) {
                 continue;
             }
 
-            $chain[] = $target;
+            foreach ($candidates as $target) {
+                try {
+                    // A fallback whose context window cannot hold the prompt would only fail again.
+                    if ($target->pricing?->context_window && $target->pricing->context_window < $needed) {
+                        continue;
+                    }
+
+                    $estimate = self::assertCredit($target, $key, self::prepare($payload, $primary));
+                    LlmSpendLimitService::assertWithin($key->iam_account_id, $primary->aliasRecord, $estimate);
+                } catch (LlmProxyException $e) {
+                    continue;
+                }
+
+                $chain[] = $target;
+            }
         }
 
         return $chain;
@@ -402,13 +439,18 @@ class LlmProxyService
     }
 
     /**
-     * 'rate_limit' (429), 'timeout', 'error' (5xx, auth problems, unreachable) or null when the call is not a
+     * 'rate_limit' (429), 'timeout', 'error' (5xx, auth problems, unreachable), 'context_length' (the prompt does
+     * not fit this model's context window, a bigger model can still answer) or null when the call is not a
      * provider failure (success or a mistake of the caller, which another model would not fix).
      */
-    private static function failureKind(?int $status, ?\Throwable $e): ?string
+    private static function failureKind(?int $status, ?\Throwable $e, ?string $message = null): ?string
     {
         if ($e) {
-            return str_contains($e->getMessage(), 'cURL error 28') || str_contains($e->getMessage(), 'timed out') ? 'timeout' : 'error';
+            return preg_match('/cURL error 28|timed out|context canceled|deadline exceeded/i', $e->getMessage()) === 1 ? 'timeout' : 'error';
+        }
+
+        if (in_array($status, [400, 413, 422], true) && self::isContextOverflow($message)) {
+            return 'context_length';
         }
 
         return match (true) {
@@ -416,6 +458,64 @@ class LlmProxyService
             $status >= 500 || in_array($status, [401, 403, 408], true) => 'error',
             default                                          => null,
         };
+    }
+
+    /**
+     * Whether an upstream error message says the prompt exceeds the model's context window.
+     */
+    public static function isContextOverflow(?string $message): bool
+    {
+        return $message !== null && preg_match(
+            '/context (length|window)|maximum context|too many (input )?tokens|prompt is too long|input is too long|reduce the length of the (input|prompt|messages)/i',
+            $message
+        ) === 1;
+    }
+
+    private static function bodyErrorMessage(mixed $body): ?string
+    {
+        $error = is_array($body) ? ($body['error'] ?? null) : null;
+        $message = is_array($error) ? ($error['message'] ?? null) : $error;
+
+        return is_string($message) ? $message : null;
+    }
+
+    /**
+     * A target can take a prompt that overflowed `$window` tokens when its own window is bigger or unknown.
+     */
+    private static function fitsBeyond(LlmTarget $target, int $window): bool
+    {
+        $own = $target->pricing?->context_window;
+
+        return !$own || $own > $window;
+    }
+
+    /**
+     * After a context overflow only a target with a bigger (or unknown) window is worth trying; other failures
+     * go to whatever comes next.
+     *
+     * @param array<int, LlmTarget> $chain
+     */
+    private static function hasViableNext(array $chain, int $i, string $failure, ?int $overflowWindow): bool
+    {
+        if ($failure !== 'context_length' || !$overflowWindow) {
+            return true;
+        }
+
+        foreach (array_slice($chain, $i + 1) as $next) {
+            if (self::fitsBeyond($next, $overflowWindow)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Rough prompt size in tokens (4 characters per token) plus the output the caller asked for.
+     */
+    private static function estimateTokens(array $payload): int
+    {
+        return (int) ceil(strlen(json_encode($payload['messages'] ?? [])) / 4) + (int) ($payload['max_tokens'] ?? 0);
     }
 
     private static function shouldFallBack(LlmTarget $primary, ?string $failure): bool
@@ -430,7 +530,7 @@ class LlmProxyService
         return $alias && match ($failure) {
             'rate_limit' => (bool) $alias->fallback_on_rate_limit,
             'timeout'    => (bool) $alias->fallback_on_timeout,
-            'error'      => (bool) $alias->fallback_on_error,
+            'error', 'context_length' => (bool) $alias->fallback_on_error,
             default      => false,
         };
     }
