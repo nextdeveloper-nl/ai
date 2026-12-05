@@ -359,21 +359,31 @@ class LlmProxyService
                 continue;
             }
 
+            // A fallback written with the public prefix (plusclouds/<model>) names a public model, not an upstream
+            // provider: its offers, cheapest first, are the candidates.
             try {
-                $target = ModelResolver::resolveProviderModel($fallback['provider'], $fallback['model'], $key->iam_account_id);
-
-                // A fallback whose context window cannot hold the prompt would only fail again.
-                if ($target->pricing?->context_window && $target->pricing->context_window < $needed) {
-                    continue;
-                }
-
-                $estimate = self::assertCredit($target, $key, self::prepare($payload, $primary));
-                LlmSpendLimitService::assertWithin($key->iam_account_id, $primary->aliasRecord, $estimate);
+                $candidates = $fallback['provider'] === ModelResolver::publicPrefix()
+                    ? ModelResolver::offers($fallback['provider'] . '/' . $fallback['model'], $key->iam_account_id, $primary->requestedModel, $primary->aliasRecord)
+                    : [ModelResolver::resolveProviderModel($fallback['provider'], $fallback['model'], $key->iam_account_id)];
             } catch (LlmProxyException $e) {
                 continue;
             }
 
-            $chain[] = $target;
+            foreach ($candidates as $target) {
+                try {
+                    // A fallback whose context window cannot hold the prompt would only fail again.
+                    if ($target->pricing?->context_window && $target->pricing->context_window < $needed) {
+                        continue;
+                    }
+
+                    $estimate = self::assertCredit($target, $key, self::prepare($payload, $primary));
+                    LlmSpendLimitService::assertWithin($key->iam_account_id, $primary->aliasRecord, $estimate);
+                } catch (LlmProxyException $e) {
+                    continue;
+                }
+
+                $chain[] = $target;
+            }
         }
 
         return $chain;
