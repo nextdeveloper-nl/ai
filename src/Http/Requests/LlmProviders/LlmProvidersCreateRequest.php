@@ -18,6 +18,7 @@ class LlmProvidersCreateRequest extends AbstractFormRequest
         'driver' => 'required|string|in:openai_compatible,anthropic',
         'base_url' => 'required|string',
         'is_active' => 'boolean',
+        'is_public' => 'boolean',
         'config' => 'nullable|array',
         'api_key' => 'nullable|string',
         'is_platform' => 'boolean',

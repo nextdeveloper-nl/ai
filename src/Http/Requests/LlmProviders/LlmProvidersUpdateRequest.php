@@ -18,6 +18,7 @@ class LlmProvidersUpdateRequest extends AbstractFormRequest
         'driver' => 'nullable|string|in:openai_compatible,anthropic',
         'base_url' => 'nullable|string',
         'is_active' => 'boolean',
+        'is_public' => 'boolean',
         'config' => 'nullable|array',
         'api_key' => 'nullable|string',
         'is_platform' => 'boolean',

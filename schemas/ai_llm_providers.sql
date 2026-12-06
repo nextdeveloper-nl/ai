@@ -12,6 +12,7 @@ CREATE TABLE ai_llm_providers (
     base_url            text NOT NULL, -- Upstream API base url.
     api_key_encrypted   text, -- AES-256-GCM encrypted upstream key (never exposed).
     is_active           boolean NOT NULL DEFAULT true,
+    is_public           boolean NOT NULL DEFAULT false, -- Set by an admin: the platform treats the provider as its own (synced, hidden from customers) although an account owns it.
     config              json, -- Extra driver config (headers, timeouts, ...).
     iam_account_id      bigint, -- NULL for platform-wide providers.
     iam_user_id         bigint,

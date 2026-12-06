@@ -8,7 +8,6 @@ use NextDeveloper\AI\Database\Models\LlmProviders;
 use NextDeveloper\AI\Services\Llm\Drivers\AnthropicDriver;
 use NextDeveloper\AI\Services\Llm\Drivers\OpenAiCompatibleDriver;
 use NextDeveloper\AI\Services\Llm\ModelSpeed;
-use NextDeveloper\AI\Services\PlatformAccount;
 use NextDeveloper\AI\Helpers\LlmKeyHelper;
 
 /**
@@ -30,7 +29,7 @@ class MeasureModelSpeedCommand extends Command
         $failed = false;
 
         $providers = LlmProviders::withoutGlobalScopes()->where('is_active', true)->get()
-            ->filter(fn ($provider) => PlatformAccount::owns($provider->iam_account_id === null ? null : (int) $provider->iam_account_id));
+            ->filter(fn ($provider) => $provider->isPlatformProvider());
 
         foreach ($providers as $provider) {
             $models = LlmModels::withoutGlobalScopes()

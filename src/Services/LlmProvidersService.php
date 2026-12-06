@@ -31,6 +31,9 @@ class LlmProvidersService extends AbstractLlmProvidersService
         unset($data['is_platform']);
 
         if (!$isPlatform) {
+            // Only an admin publishes a provider, and an admin creates those as platform providers.
+            unset($data['is_public']);
+
             // BYOK is switched off for now: only platform providers can be created.
             throw_if(
                 !config('ai.llm.allow_byok', false),
@@ -58,6 +61,11 @@ class LlmProvidersService extends AbstractLlmProvidersService
 
         self::guardPlatformProvider($id, 'change');
 
+        // Publishing a provider hands it to the platform's sync and hides who it is: an admin decides that.
+        if (!UserHelper::hasRole('ai-admin')) {
+            unset($data['is_public']);
+        }
+
         // Ownership never changes through the API: a provider cannot be handed to, or taken from, another account.
         unset($data['iam_account_id'], $data['iam_user_id']);
 
@@ -80,7 +88,7 @@ class LlmProvidersService extends AbstractLlmProvidersService
         $provider = LlmProviders::where('uuid', $ref)->first();
 
         throw_if(
-            $provider && \NextDeveloper\AI\Services\PlatformAccount::owns($provider->iam_account_id === null ? null : (int) $provider->iam_account_id) && !UserHelper::hasRole('ai-admin'),
+            $provider && $provider->isPlatformProvider() && !UserHelper::hasRole('ai-admin'),
             new NotAllowedException("Only ai-admin can {$action} platform providers.")
         );
     }
@@ -100,7 +108,7 @@ class LlmProvidersService extends AbstractLlmProvidersService
 
         // Syncing rewrites models and prices of every customer, so it is an admin job for platform providers.
         throw_if(
-            \NextDeveloper\AI\Services\PlatformAccount::owns($provider->iam_account_id === null ? null : (int) $provider->iam_account_id) && !UserHelper::hasRole('ai-admin'),
+            $provider->isPlatformProvider() && !UserHelper::hasRole('ai-admin'),
             new NotAllowedException('Only ai-admin can sync platform providers.')
         );
 

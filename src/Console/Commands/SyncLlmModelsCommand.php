@@ -19,7 +19,7 @@ class SyncLlmModelsCommand extends Command
     public function handle(): int
     {
         $providers = LlmProviders::withoutGlobalScopes()
-            ->whereNull('iam_account_id')
+            ->where(fn ($q) => $q->whereNull('iam_account_id')->orWhere('is_public', true))
             ->where('is_active', true)
             ->when($this->argument('slug'), fn ($q, $slug) => $q->where('slug', $slug))
             ->orderBy('slug')
