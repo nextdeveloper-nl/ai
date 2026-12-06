@@ -125,7 +125,7 @@ class AIServiceProvider extends AbstractServiceProvider
                 ->cron(config('ai.llm.sync_cron', '0 * * * *'))
                 ->when(function () {
                     try {
-                        return \NextDeveloper\AI\Database\Models\LlmProviders::withoutGlobalScopes()->whereNull('iam_account_id')->where('is_active', true)->exists();
+                        return \NextDeveloper\AI\Database\Models\LlmProviders::withoutGlobalScopes()->where(fn ($q) => $q->whereNull('iam_account_id')->orWhere('is_public', true))->where('is_active', true)->exists();
                     } catch (\Throwable) {
                         return false;
                     }

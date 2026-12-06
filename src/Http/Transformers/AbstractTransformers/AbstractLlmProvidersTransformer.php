@@ -65,6 +65,7 @@ class AbstractLlmProvidersTransformer extends AbstractTransformer
             'driver'  =>  $model->driver,
             'base_url'  =>  $model->base_url,
             'is_active'  =>  $model->is_active,
+            'is_public'  =>  $model->is_public,
             'config'  =>  $model->config,
             'iam_user_id'  =>  $iamUserId ? $iamUserId->uuid : null,
             'iam_account_id'  =>  $iamAccountId ? $iamAccountId->uuid : null,

@@ -23,6 +23,7 @@ use NextDeveloper\Commons\Database\Traits\RunAsAdministrator;
  * @property string $base_url
  * @property string $api_key_encrypted
  * @property boolean $is_active
+ * @property boolean $is_public
  * @property array $config
  * @property integer $iam_user_id
  * @property integer $iam_account_id
@@ -51,6 +52,7 @@ class LlmProviders extends Model
             'base_url',
             'api_key_encrypted',
             'is_active',
+            'is_public',
             'config',
             'iam_user_id',
             'iam_account_id',
@@ -83,6 +85,7 @@ class LlmProviders extends Model
     'base_url' => 'string',
     'api_key_encrypted' => 'string',
     'is_active' => 'boolean',
+    'is_public' => 'boolean',
     'config' => 'array',
     'created_at' => 'datetime',
     'updated_at' => 'datetime',
@@ -157,4 +160,14 @@ class LlmProviders extends Model
     }
 
     // EDIT AFTER HERE - WARNING: ABOVE THIS LINE MAY BE REGENERATED AND YOU MAY LOSE CODE
+
+    /**
+     * Platform providers have no owning account or belong to the platform account; an admin can also flag a provider
+     * of any account as public. The platform syncs, measures and guards these like its own.
+     */
+    public function isPlatformProvider(): bool
+    {
+        return (bool) $this->is_public
+            || \NextDeveloper\AI\Services\PlatformAccount::owns($this->iam_account_id === null ? null : (int) $this->iam_account_id);
+    }
 }
