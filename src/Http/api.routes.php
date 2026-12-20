@@ -6,10 +6,10 @@ Route::prefix('ai')->group(function () {
             Route::get('/', 'AvailableHelpers\AvailableHelpersController@index');
             Route::get('/actions', 'AvailableHelpers\AvailableHelpersController@getActions');
 
-            Route::get('{ai_available_helpers}/tags ', 'AvailableHelpers\AvailableHelpersController@tags');
-            Route::post('{ai_available_helpers}/tags ', 'AvailableHelpers\AvailableHelpersController@saveTags');
-            Route::get('{ai_available_helpers}/addresses ', 'AvailableHelpers\AvailableHelpersController@addresses');
-            Route::post('{ai_available_helpers}/addresses ', 'AvailableHelpers\AvailableHelpersController@saveAddresses');
+            Route::get('{ai_available_helpers}/tags', 'AvailableHelpers\AvailableHelpersController@tags');
+            Route::post('{ai_available_helpers}/tags', 'AvailableHelpers\AvailableHelpersController@saveTags');
+            Route::get('{ai_available_helpers}/addresses', 'AvailableHelpers\AvailableHelpersController@addresses');
+            Route::post('{ai_available_helpers}/addresses', 'AvailableHelpers\AvailableHelpersController@saveAddresses');
 
             Route::get('/{ai_available_helpers}/{subObjects}', 'AvailableHelpers\AvailableHelpersController@relatedObjects');
             Route::get('/{ai_available_helpers}', 'AvailableHelpers\AvailableHelpersController@show');
@@ -27,10 +27,10 @@ Route::prefix('ai')->group(function () {
             Route::get('/', 'Conversations\ConversationsController@index');
             Route::get('/actions', 'Conversations\ConversationsController@getActions');
 
-            Route::get('{ai_conversations}/tags ', 'Conversations\ConversationsController@tags');
-            Route::post('{ai_conversations}/tags ', 'Conversations\ConversationsController@saveTags');
-            Route::get('{ai_conversations}/addresses ', 'Conversations\ConversationsController@addresses');
-            Route::post('{ai_conversations}/addresses ', 'Conversations\ConversationsController@saveAddresses');
+            Route::get('{ai_conversations}/tags', 'Conversations\ConversationsController@tags');
+            Route::post('{ai_conversations}/tags', 'Conversations\ConversationsController@saveTags');
+            Route::get('{ai_conversations}/addresses', 'Conversations\ConversationsController@addresses');
+            Route::post('{ai_conversations}/addresses', 'Conversations\ConversationsController@saveAddresses');
 
             Route::get('/{ai_conversations}/{subObjects}', 'Conversations\ConversationsController@relatedObjects');
             Route::get('/{ai_conversations}', 'Conversations\ConversationsController@show');
@@ -48,10 +48,10 @@ Route::prefix('ai')->group(function () {
             Route::get('/', 'Sessions\SessionsController@index');
             Route::get('/actions', 'Sessions\SessionsController@getActions');
 
-            Route::get('{ai_sessions}/tags ', 'Sessions\SessionsController@tags');
-            Route::post('{ai_sessions}/tags ', 'Sessions\SessionsController@saveTags');
-            Route::get('{ai_sessions}/addresses ', 'Sessions\SessionsController@addresses');
-            Route::post('{ai_sessions}/addresses ', 'Sessions\SessionsController@saveAddresses');
+            Route::get('{ai_sessions}/tags', 'Sessions\SessionsController@tags');
+            Route::post('{ai_sessions}/tags', 'Sessions\SessionsController@saveTags');
+            Route::get('{ai_sessions}/addresses', 'Sessions\SessionsController@addresses');
+            Route::post('{ai_sessions}/addresses', 'Sessions\SessionsController@saveAddresses');
 
             Route::get('/{ai_sessions}/{subObjects}', 'Sessions\SessionsController@relatedObjects');
             Route::get('/{ai_sessions}', 'Sessions\SessionsController@show');
@@ -69,10 +69,10 @@ Route::prefix('ai')->group(function () {
             Route::get('/', 'Runs\RunsController@index');
             Route::get('/actions', 'Runs\RunsController@getActions');
 
-            Route::get('{ai_runs}/tags ', 'Runs\RunsController@tags');
-            Route::post('{ai_runs}/tags ', 'Runs\RunsController@saveTags');
-            Route::get('{ai_runs}/addresses ', 'Runs\RunsController@addresses');
-            Route::post('{ai_runs}/addresses ', 'Runs\RunsController@saveAddresses');
+            Route::get('{ai_runs}/tags', 'Runs\RunsController@tags');
+            Route::post('{ai_runs}/tags', 'Runs\RunsController@saveTags');
+            Route::get('{ai_runs}/addresses', 'Runs\RunsController@addresses');
+            Route::post('{ai_runs}/addresses', 'Runs\RunsController@saveAddresses');
 
             Route::get('/{ai_runs}/{subObjects}', 'Runs\RunsController@relatedObjects');
             Route::get('/{ai_runs}', 'Runs\RunsController@show');
@@ -90,10 +90,10 @@ Route::prefix('ai')->group(function () {
             Route::get('/', 'Agents\AgentsController@index');
             Route::get('/actions', 'Agents\AgentsController@getActions');
 
-            Route::get('{ai_agents}/tags ', 'Agents\AgentsController@tags');
-            Route::post('{ai_agents}/tags ', 'Agents\AgentsController@saveTags');
-            Route::get('{ai_agents}/addresses ', 'Agents\AgentsController@addresses');
-            Route::post('{ai_agents}/addresses ', 'Agents\AgentsController@saveAddresses');
+            Route::get('{ai_agents}/tags', 'Agents\AgentsController@tags');
+            Route::post('{ai_agents}/tags', 'Agents\AgentsController@saveTags');
+            Route::get('{ai_agents}/addresses', 'Agents\AgentsController@addresses');
+            Route::post('{ai_agents}/addresses', 'Agents\AgentsController@saveAddresses');
 
             Route::get('/{ai_agents}/{subObjects}', 'Agents\AgentsController@relatedObjects');
             Route::get('/{ai_agents}', 'Agents\AgentsController@show');
